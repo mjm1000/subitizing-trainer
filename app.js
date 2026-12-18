@@ -46,38 +46,46 @@ async function loginStudent() {
   const name = document.getElementById('username-input').value.trim();
   if (!name) return alert('Please enter a nickname!');
 
-  // Check if student exists
-  let { data: student, error } = await supabaseClient
-    .from('students')
-    .select('*')
-    .eq('name', name)
-    .single();
-
-  if (!student) {
-    // Create new student
-    const res = await supabaseClient
+  try {
+    let { data: student, error: fetchError } = await supabaseClient
       .from('students')
-      .insert([{ name }])
-      .select()
-      .single();
-    student = res.data;
+      .select('*')
+      .eq('name', name)
+      .maybeSingle();
+
+    if (fetchError) throw fetchError;
+
+    if (!student) {
+      const { data: newStudent, error: insertError } = await supabaseClient
+        .from('students')
+        .insert([{ name }])
+        .select()
+        .single();
+
+      if (insertError) throw insertError;
+      student = newStudent;
+    }
+
+    currentStudent = student;
+
+    const { data: prog, error: progError } = await supabaseClient
+      .from('progress')
+      .select('*')
+      .eq('student_id', currentStudent.id);
+
+    if (progError) throw progError;
+    studentProgress = prog || [];
+
+    updateStatsUI();
+    loginScreen.classList.add('hidden');
+    statsBar.classList.remove('hidden');
+    practiceScreen.classList.remove('hidden');
+
+    loadNextItem();
+  } catch (err) {
+    console.error('Login error:', err);
+    alert('Could not start mission: ' + (err.message || err));
   }
-
-  currentStudent = student;
-
-  // Load student's spaced repetition progress
-  const { data: prog } = await supabaseClient
-    .from('progress')
-    .select('*')
-    .eq('student_id', currentStudent.id);
-  studentProgress = prog || [];
-
-  updateStatsUI();
-  loginScreen.classList.add('hidden');
-  statsBar.classList.remove('hidden');
-  practiceScreen.classList.remove('hidden');
-
-  loadNextItem();
 }
 
 function updateStatsUI() {
