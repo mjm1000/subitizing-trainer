@@ -1,6 +1,6 @@
 // 1. SUPABASE CONFIGURATION
-const SUPABASE_URL = 'https://lwvgvxnmowpqqeeknfsp.supabase.co';
-const SUPABASE_ANON_KEY = 'sb_publishable_jeH4XhbKRUZlvrW2QMlxLw_IRN47VlM';
+const SUPABASE_URL = "https://lwvgvxnmowpqqeeknfsp.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_jeH4XhbKRUZlvrW2QMlxLw_IRN47VlM";
 const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 // State
