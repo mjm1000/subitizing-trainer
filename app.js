@@ -10,6 +10,13 @@ let currentItem = null;
 let startTime = 0;
 let flashTimeout = null;
 
+// Mission Tracking
+const MISSION_LENGTH = 12;
+let missionCount = 0;
+let missionCorrect = 0;
+let missionInstant = 0;
+let missionXP = 0;
+
 // Define the practice deck (types: dots, tenframe, dice, rekenrek)
 const ITEM_DECK = [];
 for (let i = 1; i <= 10; i++) {
@@ -22,10 +29,13 @@ for (let i = 1; i <= 10; i++) {
 // DOM Elements
 const loginScreen = document.getElementById('login-screen');
 const practiceScreen = document.getElementById('practice-screen');
+const summaryScreen = document.getElementById('summary-screen');
 const statsBar = document.getElementById('stats-bar');
 const visualStage = document.getElementById('visual-stage');
 const feedbackArea = document.getElementById('feedback-area');
 const repLabel = document.getElementById('representation-label');
+const progressFill = document.getElementById('mission-progress-fill');
+const progressText = document.getElementById('mission-progress-text');
 
 // Build Number Pad (1-10)
 const numPad = document.getElementById('number-pad');
@@ -40,6 +50,13 @@ for (let i = 1; i <= 10; i++) {
 // Event Listeners
 document.getElementById('start-btn').onclick = loginStudent;
 document.getElementById('flash-btn').onclick = () => flashVisual(currentItem);
+document.getElementById('play-again-btn').onclick = startMission;
+document.getElementById('done-btn').onclick = () => {
+  summaryScreen.classList.add('hidden');
+  statsBar.classList.add('hidden');
+  loginScreen.classList.remove('hidden');
+  document.getElementById('username-input').value = '';
+};
 
 // 2. LOGIN & LOAD DATA
 async function loginStudent() {
@@ -77,11 +94,7 @@ async function loginStudent() {
     studentProgress = prog || [];
 
     updateStatsUI();
-    loginScreen.classList.add('hidden');
-    statsBar.classList.remove('hidden');
-    practiceScreen.classList.remove('hidden');
-
-    loadNextItem();
+    startMission();
   } catch (err) {
     console.error('Login error:', err);
     alert('Could not start mission: ' + (err.message || err));
@@ -95,7 +108,42 @@ function updateStatsUI() {
   document.getElementById('student-xp').textContent = currentStudent.xp;
 }
 
-// 3. SPACED REPETITION ENGINE (SM-2)
+// 3. MISSION CONTROL
+function startMission() {
+  missionCount = 0;
+  missionCorrect = 0;
+  missionInstant = 0;
+  missionXP = 0;
+  updateProgressBar();
+
+  summaryScreen.classList.add('hidden');
+  loginScreen.classList.add('hidden');
+  statsBar.classList.remove('hidden');
+  practiceScreen.classList.remove('hidden');
+
+  loadNextItem();
+}
+
+function updateProgressBar() {
+  const pct = Math.min(100, (missionCount / MISSION_LENGTH) * 100);
+  progressFill.style.width = `${pct}%`;
+  progressText.textContent = `${missionCount} / ${MISSION_LENGTH}`;
+}
+
+function showMissionSummary() {
+  clearTimeout(flashTimeout);
+  practiceScreen.classList.add('hidden');
+  summaryScreen.classList.remove('hidden');
+
+  const accuracy = Math.round((missionCorrect / MISSION_LENGTH) * 100);
+  document.getElementById('summary-accuracy').textContent = `${accuracy}%`;
+  document.getElementById('summary-instant').textContent = missionInstant;
+  document.getElementById('summary-xp').textContent = `+${missionXP}`;
+
+  confetti({ particleCount: 120, spread: 80, origin: { y: 0.6 } });
+}
+
+// 4. SPACED REPETITION ENGINE (SM-2)
 function loadNextItem() {
   feedbackArea.textContent = '';
   const now = new Date();
@@ -155,6 +203,10 @@ async function handleAnswer(guess) {
     currentStudent.xp += xpEarned;
     currentStudent.streak += 1;
 
+    missionCorrect += 1;
+    if (responseTime < 2.5) missionInstant += 1;
+    missionXP += xpEarned;
+
     // Level up every 100 XP
     const newLevel = Math.floor(currentStudent.xp / 100) + 1;
     if (newLevel > currentStudent.level) {
@@ -171,6 +223,9 @@ async function handleAnswer(guess) {
   }
 
   updateStatsUI();
+
+  missionCount += 1;
+  updateProgressBar();
 
   // Save student XP/level to Supabase
   await supabaseClient
@@ -194,10 +249,14 @@ async function handleAnswer(guess) {
     if (data) studentProgress.push(data);
   }
 
-  setTimeout(loadNextItem, 1300);
+  if (missionCount >= MISSION_LENGTH) {
+    setTimeout(showMissionSummary, 1000);
+  } else {
+    setTimeout(loadNextItem, 1300);
+  }
 }
 
-// 4. FLASH LOGIC & SVG VISUAL RENDERERS
+// 5. FLASH LOGIC & SVG VISUAL RENDERERS
 function flashVisual(item) {
   clearTimeout(flashTimeout);
   visualStage.innerHTML = renderSVG(item.type, item.value);

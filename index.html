@@ -30,6 +30,14 @@
 
     <!-- Practice Screen -->
     <main id="practice-screen" class="card hidden">
+      <!-- Mission Progress Bar -->
+      <div class="progress-wrapper">
+        <div class="progress-bar-bg">
+          <div id="mission-progress-fill" class="progress-bar-fill"></div>
+        </div>
+        <span id="mission-progress-text" class="progress-text">0 / 12</span>
+      </div>
+
       <div class="top-controls">
         <span id="representation-label" class="badge">Ten Frame</span>
         <button id="flash-btn" class="secondary-btn">Flash Again</button>
@@ -43,6 +51,32 @@
       <div id="number-pad"></div>
 
       <div id="feedback-area"></div>
+    </main>
+
+    <!-- Mission Complete / Victory Screen -->
+    <main id="summary-screen" class="card hidden">
+      <h1>🎉 Mission Complete!</h1>
+      <p id="summary-subtitle">Great focus, Space Explorer!</p>
+
+      <div class="summary-stats">
+        <div class="summary-box">
+          <span class="summary-value" id="summary-accuracy">0%</span>
+          <span class="summary-label">Accuracy</span>
+        </div>
+        <div class="summary-box">
+          <span class="summary-value" id="summary-instant">0</span>
+          <span class="summary-label">⚡ Instant</span>
+        </div>
+        <div class="summary-box">
+          <span class="summary-value" id="summary-xp">+0</span>
+          <span class="summary-label">XP Earned</span>
+        </div>
+      </div>
+
+      <div class="summary-actions">
+        <button id="play-again-btn" class="primary-btn">Play Another Mission</button>
+        <button id="done-btn" class="secondary-btn">Done for Today</button>
+      </div>
     </main>
   </div>
 
