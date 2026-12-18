@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Subitizing Space Station</title>
+  <link rel="stylesheet" href="style.css" />
+  <!-- Supabase SDK -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- Confetti Library for Rewards -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+</head>
+<body>
+  <div class="container">
+    <!-- Header / Stats Bar -->
+    <header id="stats-bar" class="hidden">
+      <div class="stat">👨‍🚀 <span id="student-name"></span></div>
+      <div class="stat">⭐ Level <span id="student-level">1</span></div>
+      <div class="stat">🔥 Streak: <span id="student-streak">0</span></div>
+      <div class="stat">XP: <span id="student-xp">0</span></div>
+    </header>
+
+    <!-- Login Screen -->
+    <main id="login-screen" class="card">
+      <h1>Subitizing Trainer</h1>
+      <p>Enter your classroom nickname to start practicing!</p>
+      <input type="text" id="username-input" placeholder="e.g., RocketSam12" />
+      <button id="start-btn" class="primary-btn">Start Mission</button>
+    </main>
+
+    <!-- Practice Screen -->
+    <main id="practice-screen" class="card hidden">
+      <div class="top-controls">
+        <span id="representation-label" class="badge">Ten Frame</span>
+        <button id="flash-btn" class="secondary-btn">Flash Again</button>
+      </div>
+
+      <!-- Visual Display Area -->
+      <div id="visual-stage"></div>
+
+      <!-- Answer Prompt -->
+      <p id="prompt-text">How many did you see?</p>
+      <div id="number-pad"></div>
+
+      <div id="feedback-area"></div>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
