@@ -9,6 +9,7 @@ let studentProgress = [];
 let currentItem = null;
 let startTime = 0;
 let flashTimeout = null;
+let isAnswering = false;
 
 // Mission Tracking
 const MISSION_LENGTH = 12;
@@ -17,13 +18,14 @@ let missionCorrect = 0;
 let missionInstant = 0;
 let missionXP = 0;
 
-// Define the practice deck (types: dots, tenframe, dice, rekenrek)
+// Define the practice deck (types: dots, tenframe, dice, rekenrek, fingers)
 const ITEM_DECK = [];
 for (let i = 1; i <= 10; i++) {
   ITEM_DECK.push({ type: 'tenframe', value: i, key: `tenframe_${i}` });
   ITEM_DECK.push({ type: 'rekenrek', value: i, key: `rekenrek_${i}` });
+  ITEM_DECK.push({ type: 'fingers', value: i, key: `fingers_${i}` });
   if (i <= 6) ITEM_DECK.push({ type: 'dice', value: i, key: `dice_${i}` });
-  if (i <= 9) ITEM_DECK.push({ type: 'dots', value: i, key: `dots_${i}` });
+  if (i <= 4) ITEM_DECK.push({ type: 'dots', value: i, key: `dots_${i}` });
 }
 
 // DOM Elements
@@ -35,7 +37,6 @@ const visualStage = document.getElementById('visual-stage');
 const feedbackArea = document.getElementById('feedback-area');
 const repLabel = document.getElementById('representation-label');
 const progressFill = document.getElementById('mission-progress-fill');
-const progressText = document.getElementById('mission-progress-text');
 
 // Build Number Pad (1-10)
 const numPad = document.getElementById('number-pad');
@@ -114,6 +115,7 @@ function startMission() {
   missionCorrect = 0;
   missionInstant = 0;
   missionXP = 0;
+  isAnswering = false;
   updateProgressBar();
 
   summaryScreen.classList.add('hidden');
@@ -125,9 +127,9 @@ function startMission() {
 }
 
 function updateProgressBar() {
+  if (!progressFill) return;
   const pct = Math.min(100, (missionCount / MISSION_LENGTH) * 100);
   progressFill.style.width = `${pct}%`;
-  progressText.textContent = `${missionCount} / ${MISSION_LENGTH}`;
 }
 
 function showMissionSummary() {
@@ -145,16 +147,15 @@ function showMissionSummary() {
 
 // 4. SPACED REPETITION ENGINE (SM-2)
 function loadNextItem() {
+  isAnswering = false;
   feedbackArea.textContent = '';
   const now = new Date();
 
-  // Find due items
   const dueItems = ITEM_DECK.filter(item => {
     const record = studentProgress.find(p => p.item_key === item.key);
     return !record || new Date(record.next_review) <= now;
   });
 
-  // Pick a random due item, or fallback to random item from full deck
   const pool = dueItems.length > 0 ? dueItems : ITEM_DECK;
   currentItem = pool[Math.floor(Math.random() * pool.length)];
 
@@ -163,7 +164,6 @@ function loadNextItem() {
 }
 
 function calculateSM2(record, quality) {
-  // quality: 5 = fast & correct, 3 = slow & correct, 1 = incorrect
   let rep = record ? record.repetition : 0;
   let interval = record ? record.interval : 1;
   let ease = record ? record.ease_factor : 2.5;
@@ -188,11 +188,12 @@ function calculateSM2(record, quality) {
 }
 
 async function handleAnswer(guess) {
-  if (!currentItem) return;
+  if (!currentItem || isAnswering) return;
+  isAnswering = true;
+
   const responseTime = (Date.now() - startTime) / 1000;
   const isCorrect = guess === currentItem.value;
 
-  // Quality score based on accuracy and subitizing speed (< 2.5s = instant!)
   let quality = 1;
   if (isCorrect) {
     quality = responseTime < 2.5 ? 5 : 3;
@@ -207,7 +208,6 @@ async function handleAnswer(guess) {
     if (responseTime < 2.5) missionInstant += 1;
     missionXP += xpEarned;
 
-    // Level up every 100 XP
     const newLevel = Math.floor(currentStudent.xp / 100) + 1;
     if (newLevel > currentStudent.level) {
       currentStudent.level = newLevel;
@@ -222,37 +222,40 @@ async function handleAnswer(guess) {
     currentStudent.streak = 0;
   }
 
+  // Update UI and progress bar immediately
   updateStatsUI();
-
   missionCount += 1;
   updateProgressBar();
 
-  // Save student XP/level to Supabase
-  await supabaseClient
-    .from('students')
-    .update({ xp: currentStudent.xp, level: currentStudent.level, streak: currentStudent.streak })
-    .eq('id', currentStudent.id);
+  // Save to Supabase without blocking the next question or Victory Screen
+  try {
+    await supabaseClient
+      .from('students')
+      .update({ xp: currentStudent.xp, level: currentStudent.level, streak: currentStudent.streak })
+      .eq('id', currentStudent.id);
 
-  // Save SM-2 progress to Supabase
-  const existingRecord = studentProgress.find(p => p.item_key === currentItem.key);
-  const newSM2 = calculateSM2(existingRecord, quality);
+    const existingRecord = studentProgress.find(p => p.item_key === currentItem.key);
+    const newSM2 = calculateSM2(existingRecord, quality);
 
-  if (existingRecord) {
-    await supabaseClient.from('progress').update(newSM2).eq('id', existingRecord.id);
-    Object.assign(existingRecord, newSM2);
-  } else {
-    const { data } = await supabaseClient
-      .from('progress')
-      .insert([{ student_id: currentStudent.id, item_key: currentItem.key, ...newSM2 }])
-      .select()
-      .single();
-    if (data) studentProgress.push(data);
+    if (existingRecord) {
+      await supabaseClient.from('progress').update(newSM2).eq('id', existingRecord.id);
+      Object.assign(existingRecord, newSM2);
+    } else {
+      const { data } = await supabaseClient
+        .from('progress')
+        .insert([{ student_id: currentStudent.id, item_key: currentItem.key, ...newSM2 }])
+        .select()
+        .single();
+      if (data) studentProgress.push(data);
+    }
+  } catch (err) {
+    console.error('Error saving progress:', err);
   }
 
   if (missionCount >= MISSION_LENGTH) {
     setTimeout(showMissionSummary, 1000);
   } else {
-    setTimeout(loadNextItem, 1300);
+    setTimeout(loadNextItem, 1200);
   }
 }
 
@@ -262,7 +265,6 @@ function flashVisual(item) {
   visualStage.innerHTML = renderSVG(item.type, item.value);
   startTime = Date.now();
 
-  // Hide after 1.5 seconds so students subitize instead of counting
   flashTimeout = setTimeout(() => {
     visualStage.innerHTML = '<span style="color:#94a3b8; font-size:24px;">?</span>';
   }, 1500);
@@ -272,6 +274,7 @@ function renderSVG(type, val) {
   if (type === 'tenframe') return drawTenFrame(val);
   if (type === 'dice') return drawDice(val);
   if (type === 'rekenrek') return drawRekenrek(val);
+  if (type === 'fingers') return drawFingers(val);
   return drawDots(val);
 }
 
@@ -324,4 +327,51 @@ function drawDots(n) {
     dots += `<circle cx="${cx}" cy="${cy}" r="12" fill="#0ea5e9"/>`;
   }
   return `<svg width="300" height="200">${dots}</svg>`;
+}
+
+function drawHand(count, offsetX, mirror = false) {
+  // Natural finger order: index, middle, ring, pinky, then thumb
+  const fingerDefs = [
+    { x: 30, y: 28, h: 62, w: 16, r: 8 },  // index
+    { x: 50, y: 18, h: 72, w: 16, r: 8 },  // middle
+    { x: 70, y: 26, h: 64, w: 16, r: 8 },  // ring
+    { x: 90, y: 40, h: 50, w: 14, r: 7 },  // pinky
+    { x: 6,  y: 78, h: 42, w: 16, r: 8, rot: -28 } // thumb
+  ];
+
+  const fill = '#fcd34d';
+  const stroke = '#b45309';
+
+  let fingers = '';
+  for (let i = 0; i < count; i++) {
+    const f = fingerDefs[i];
+    if (f.rot) {
+      fingers += `<rect x="${f.x}" y="${f.y}" width="${f.w}" height="${f.h}" rx="${f.r}" fill="${fill}" stroke="${stroke}" stroke-width="3" transform="rotate(${f.rot} ${f.x + f.w / 2} ${f.y + f.h})"/>`;
+    } else {
+      fingers += `<rect x="${f.x}" y="${f.y}" width="${f.w}" height="${f.h}" rx="${f.r}" fill="${fill}" stroke="${stroke}" stroke-width="3"/>`;
+    }
+  }
+
+  // Palm
+  const palm = `<rect x="26" y="78" width="80" height="68" rx="22" fill="${fill}" stroke="${stroke}" stroke-width="3"/>`;
+
+  const transform = mirror
+    ? `translate(${offsetX + 120}, 10) scale(-1, 1)`
+    : `translate(${offsetX}, 10)`;
+
+  return `<g transform="${transform}">${fingers}${palm}</g>`;
+}
+
+function drawFingers(n) {
+  const leftCount = Math.min(n, 5);
+  const rightCount = Math.max(0, n - 5);
+
+  if (rightCount === 0) {
+    return `<svg width="300" height="175">${drawHand(leftCount, 90, false)}</svg>`;
+  }
+
+  return `<svg width="300" height="175">
+    ${drawHand(leftCount, 20, false)}
+    ${drawHand(rightCount, 160, true)}
+  </svg>`;
 }
