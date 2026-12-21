@@ -50,7 +50,7 @@ This app uses [Supabase](https://supabase.com) to store student profiles, gamifi
 
 ```sql
 -- 1. Student profiles & gamification
-create table students (
+create table students ( 
   id uuid default gen_random_uuid() primary key,
   name text not null unique,
   xp integer default 0,
@@ -94,3 +94,10 @@ create policy "Allow public access to progress"
 grant usage on schema public to anon, authenticated;
 grant all on table public.students to anon, authenticated;
 grant all on table public.progress to anon, authenticated;
+
+### 3. Connect the App
+1. Go to Project Settings → API Keys.
+2. Copy your Project URL and public/anon key into the top of app.js:
+
+const SUPABASE_URL = "[https://YOUR-PROJECT-ID.supabase.co](https://YOUR-PROJECT-ID.supabase.co)";
+const SUPABASE_ANON_KEY = "YOUR_PUBLIC_OR_ANON_KEY";
